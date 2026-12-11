@@ -57,9 +57,11 @@ const DEFAULT_FALLBACK_MODEL = '';
 const DEFAULT_DEBOUNCE_SECONDS = 6;
 const DEFAULT_SELLER_NAME = 'María';
 const DEFAULT_INTRO_DELAY_MINUTES = 5;
-const DEFAULT_FOLLOWUP_1_HOURS = 3;
-const DEFAULT_FOLLOWUP_2_HOURS = 20;
-const DEFAULT_MAX_FOLLOWUPS = 2;
+const DEFAULT_FOLLOWUP_1_HOURS = 6;
+const DEFAULT_FOLLOWUP_2_HOURS = 12;
+const DEFAULT_FOLLOWUP_3_HOURS = 24;
+const DEFAULT_FOLLOWUP_4_HOURS = 48;
+const DEFAULT_MAX_FOLLOWUPS = 4;
 const DEFAULT_QUIET_HOURS_START = '21:00';
 const DEFAULT_QUIET_HOURS_END = '08:00';
 const DEFAULT_QUIET_HOURS_TIMEZONE = 'America/Lima';
@@ -749,7 +751,13 @@ function mapMediaSend(r: MediaSendRow): MediaSendRecord {
 function mapScheduledTask(r: ScheduledTaskRow): ScheduledTaskRecord {
   const rawType = (r.task_type || '').trim();
   const taskType: ScheduledTaskType =
-    rawType === 'followup_1' || rawType === 'followup_2' ? rawType : 'intro_info';
+    rawType === 'followup_1' ||
+    rawType === 'followup_2' ||
+    rawType === 'followup_3' ||
+    rawType === 'followup_4' ||
+    rawType === 'ai_recovery'
+      ? rawType
+      : 'intro_info';
   return {
     id: r.id,
     customerId: r.customer_id,
@@ -992,19 +1000,31 @@ function settingsRowsToObject(rows: SettingRow[], fallbackProductId: string | nu
 
   const rawFollowup1 = Number(getVal('followup_1_hours'));
   const followup1Hours =
-    Number.isFinite(rawFollowup1) && rawFollowup1 >= 0.1 && rawFollowup1 <= 23
+    Number.isFinite(rawFollowup1) && rawFollowup1 >= 0.1 && rawFollowup1 <= 168
       ? Number(rawFollowup1.toFixed(2))
       : DEFAULT_FOLLOWUP_1_HOURS;
 
   const rawFollowup2 = Number(getVal('followup_2_hours'));
   const followup2Hours =
-    Number.isFinite(rawFollowup2) && rawFollowup2 >= 0.2 && rawFollowup2 <= 23.5
+    Number.isFinite(rawFollowup2) && rawFollowup2 >= 0.1 && rawFollowup2 <= 168
       ? Number(rawFollowup2.toFixed(2))
       : DEFAULT_FOLLOWUP_2_HOURS;
 
+  const rawFollowup3 = Number(getVal('followup_3_hours'));
+  const followup3Hours =
+    Number.isFinite(rawFollowup3) && rawFollowup3 >= 0.1 && rawFollowup3 <= 168
+      ? Number(rawFollowup3.toFixed(2))
+      : DEFAULT_FOLLOWUP_3_HOURS;
+
+  const rawFollowup4 = Number(getVal('followup_4_hours'));
+  const followup4Hours =
+    Number.isFinite(rawFollowup4) && rawFollowup4 >= 0.1 && rawFollowup4 <= 168
+      ? Number(rawFollowup4.toFixed(2))
+      : DEFAULT_FOLLOWUP_4_HOURS;
+
   const rawMaxFollowups = Number(getVal('max_followups'));
   const maxFollowups =
-    Number.isFinite(rawMaxFollowups) && rawMaxFollowups >= 0 && rawMaxFollowups <= 2
+    Number.isFinite(rawMaxFollowups) && rawMaxFollowups >= 0 && rawMaxFollowups <= 4
       ? Math.round(rawMaxFollowups)
       : DEFAULT_MAX_FOLLOWUPS;
 
@@ -1085,6 +1105,8 @@ function settingsRowsToObject(rows: SettingRow[], fallbackProductId: string | nu
     introDelayMinutes,
     followup1Hours,
     followup2Hours,
+    followup3Hours,
+    followup4Hours,
     maxFollowups,
     quietHoursStart,
     quietHoursEnd,
@@ -1301,6 +1323,8 @@ export async function ensureInitialSeed(): Promise<void> {
     { key: 'intro_delay_minutes', value: DEFAULT_INTRO_DELAY_MINUTES },
     { key: 'followup_1_hours', value: DEFAULT_FOLLOWUP_1_HOURS },
     { key: 'followup_2_hours', value: DEFAULT_FOLLOWUP_2_HOURS },
+    { key: 'followup_3_hours', value: DEFAULT_FOLLOWUP_3_HOURS },
+    { key: 'followup_4_hours', value: DEFAULT_FOLLOWUP_4_HOURS },
     { key: 'max_followups', value: DEFAULT_MAX_FOLLOWUPS },
     { key: 'quiet_hours_start', value: DEFAULT_QUIET_HOURS_START },
     { key: 'quiet_hours_end', value: DEFAULT_QUIET_HOURS_END },
@@ -1353,6 +1377,40 @@ export async function ensureInitialSeed(): Promise<void> {
     upgrades.push({ key: 'exclusive_gemini_31_flash_lite_v1', value: true });
     await db.from('settings').upsert(
       upgrades.map((u) => ({
+        key: u.key,
+        value: u.value,
+        updated_at: now,
+      })),
+      { onConflict: 'key' },
+    );
+  }
+
+  // One-time migration to new default followup schedule (6h, 12h, 24h, 48h, max 4) respecting custom admin configurations
+  if (!existingKeys.has('followup_times_v2')) {
+    const followupUpgrades: Array<{ key: string; value: unknown }> = [];
+    const currentF1 = existingMap.get('followup_1_hours');
+    const currentF2 = existingMap.get('followup_2_hours');
+    const currentMax = existingMap.get('max_followups');
+
+    if (currentF1 === 3 || currentF1 === '3' || currentF1 === undefined || currentF1 === null) {
+      followupUpgrades.push({ key: 'followup_1_hours', value: DEFAULT_FOLLOWUP_1_HOURS });
+    }
+    if (currentF2 === 20 || currentF2 === '20' || currentF2 === undefined || currentF2 === null) {
+      followupUpgrades.push({ key: 'followup_2_hours', value: DEFAULT_FOLLOWUP_2_HOURS });
+    }
+    if (!existingMap.has('followup_3_hours') || existingMap.get('followup_3_hours') === null) {
+      followupUpgrades.push({ key: 'followup_3_hours', value: DEFAULT_FOLLOWUP_3_HOURS });
+    }
+    if (!existingMap.has('followup_4_hours') || existingMap.get('followup_4_hours') === null) {
+      followupUpgrades.push({ key: 'followup_4_hours', value: DEFAULT_FOLLOWUP_4_HOURS });
+    }
+    if (currentMax === 2 || currentMax === '2' || currentMax === undefined || currentMax === null) {
+      followupUpgrades.push({ key: 'max_followups', value: DEFAULT_MAX_FOLLOWUPS });
+    }
+    followupUpgrades.push({ key: 'followup_times_v2', value: true });
+
+    await db.from('settings').upsert(
+      followupUpgrades.map((u) => ({
         key: u.key,
         value: u.value,
         updated_at: now,
@@ -1476,7 +1534,10 @@ export async function getBootstrapData(): Promise<BootstrapResponse> {
   for (const t of taskRows) {
     if (
       t.status === 'pending' &&
-      (t.task_type === 'followup_1' || t.task_type === 'followup_2')
+      (t.task_type === 'followup_1' ||
+        t.task_type === 'followup_2' ||
+        t.task_type === 'followup_3' ||
+        t.task_type === 'followup_4')
     ) {
       pendingFollowupConvIds.add(t.conversation_id);
     }
@@ -2962,21 +3023,35 @@ export async function updatePlatformSettings(patch: {
   if (typeof patch.followup1Hours === 'number' && Number.isFinite(patch.followup1Hours)) {
     rowsToUpsert.push({
       key: 'followup_1_hours',
-      value: Number(Math.min(23, Math.max(0.1, patch.followup1Hours)).toFixed(2)),
+      value: Number(Math.min(168, Math.max(0.1, patch.followup1Hours)).toFixed(2)),
       updated_at: now,
     });
   }
   if (typeof patch.followup2Hours === 'number' && Number.isFinite(patch.followup2Hours)) {
     rowsToUpsert.push({
       key: 'followup_2_hours',
-      value: Number(Math.min(23.5, Math.max(0.2, patch.followup2Hours)).toFixed(2)),
+      value: Number(Math.min(168, Math.max(0.1, patch.followup2Hours)).toFixed(2)),
+      updated_at: now,
+    });
+  }
+  if (typeof patch.followup3Hours === 'number' && Number.isFinite(patch.followup3Hours)) {
+    rowsToUpsert.push({
+      key: 'followup_3_hours',
+      value: Number(Math.min(168, Math.max(0.1, patch.followup3Hours)).toFixed(2)),
+      updated_at: now,
+    });
+  }
+  if (typeof patch.followup4Hours === 'number' && Number.isFinite(patch.followup4Hours)) {
+    rowsToUpsert.push({
+      key: 'followup_4_hours',
+      value: Number(Math.min(168, Math.max(0.1, patch.followup4Hours)).toFixed(2)),
       updated_at: now,
     });
   }
   if (typeof patch.maxFollowups === 'number' && Number.isFinite(patch.maxFollowups)) {
     rowsToUpsert.push({
       key: 'max_followups',
-      value: Math.min(2, Math.max(0, Math.round(patch.maxFollowups))),
+      value: Math.min(4, Math.max(0, Math.round(patch.maxFollowups))),
       updated_at: now,
     });
   }
@@ -3481,7 +3556,7 @@ export async function cancelPendingFollowupTasksForCustomer(
     .from('scheduled_tasks')
     .update({ status: 'cancelled' })
     .eq('customer_id', customerId)
-    .in('task_type', ['followup_1', 'followup_2'])
+    .in('task_type', ['followup_1', 'followup_2', 'followup_3', 'followup_4'])
     .eq('status', 'pending');
 
   if (conversationId) {
@@ -3524,7 +3599,7 @@ export async function hasPendingFollowupsForCustomer(
     .from('scheduled_tasks')
     .select('id')
     .eq('customer_id', customerId)
-    .in('task_type', ['followup_1', 'followup_2'])
+    .in('task_type', ['followup_1', 'followup_2', 'followup_3', 'followup_4'])
     .eq('status', 'pending')
     .limit(1);
 
@@ -3565,7 +3640,7 @@ export async function scheduleFollowupTasksForCustomer(params: {
   // Cancel previous pending follow-ups for this customer so only the latest silence sequence stays active
   await cancelPendingFollowupTasksForCustomer(params.customerId, scopeConvId);
 
-  const maxFollowups = Math.min(2, Math.max(0, Math.round(params.settings.maxFollowups)));
+  const maxFollowups = Math.min(4, Math.max(0, Math.round(params.settings.maxFollowups)));
   if (maxFollowups <= 0) {
     return [];
   }
@@ -3575,7 +3650,8 @@ export async function scheduleFollowupTasksForCustomer(params: {
     ? new Date(params.lastCustomerMessageAtIso).getTime()
     : nowMs;
   const windowStartMs = Number.isFinite(anchorMs) ? anchorMs : nowMs;
-  const windowEndMs = windowStartMs + WHATSAPP_WINDOW_MS;
+  const maxConfiguredHours = Math.max(params.settings.followup4Hours || 48, 48);
+  const windowEndMs = windowStartMs + (maxConfiguredHours + 72) * 60 * 60 * 1000;
 
   const quietConfig: QuietHoursConfig = {
     start: params.settings.quietHoursStart,
@@ -3586,7 +3662,7 @@ export async function scheduleFollowupTasksForCustomer(params: {
   const rowsToInsert: Array<{
     customer_id: string;
     conversation_id: string;
-    task_type: 'followup_1' | 'followup_2';
+    task_type: 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4';
     run_at: string;
     status: string;
     attempts: number;
@@ -3612,13 +3688,14 @@ export async function scheduleFollowupTasksForCustomer(params: {
     });
   }
 
+  let adjusted2Ms: number | null = null;
   if (maxFollowups >= 2) {
     const rawTarget2Ms =
-      windowStartMs + Math.max(0.2, params.settings.followup2Hours) * 60 * 60 * 1000;
+      windowStartMs + Math.max(0.1, params.settings.followup2Hours) * 60 * 60 * 1000;
     const minGapAnchorMs = adjusted1Ms !== null ? adjusted1Ms + 60 * 60 * 1000 : windowStartMs;
     const effectiveTarget2Ms = Math.max(rawTarget2Ms, minGapAnchorMs);
 
-    const adjusted2Ms = adjustTimestampForQuietHours({
+    adjusted2Ms = adjustTimestampForQuietHours({
       targetMs: effectiveTarget2Ms,
       windowStartMs: adjusted1Ms !== null ? adjusted1Ms + 60 * 60 * 1000 : windowStartMs,
       windowEndMs,
@@ -3632,6 +3709,63 @@ export async function scheduleFollowupTasksForCustomer(params: {
         conversation_id: params.conversationId,
         task_type: 'followup_2',
         run_at: new Date(adjusted2Ms).toISOString(),
+        status: 'pending',
+        attempts: 0,
+      });
+    }
+  }
+
+  let adjusted3Ms: number | null = null;
+  if (maxFollowups >= 3) {
+    const rawTarget3Ms =
+      windowStartMs + Math.max(0.1, params.settings.followup3Hours) * 60 * 60 * 1000;
+    const prevAnchor3Ms = adjusted2Ms ?? adjusted1Ms;
+    const minGapAnchor3Ms =
+      prevAnchor3Ms !== null ? prevAnchor3Ms + 60 * 60 * 1000 : windowStartMs;
+    const effectiveTarget3Ms = Math.max(rawTarget3Ms, minGapAnchor3Ms);
+
+    adjusted3Ms = adjustTimestampForQuietHours({
+      targetMs: effectiveTarget3Ms,
+      windowStartMs: minGapAnchor3Ms,
+      windowEndMs,
+      nowMs,
+      config: quietConfig,
+    });
+
+    if (adjusted3Ms !== null && (prevAnchor3Ms === null || adjusted3Ms > prevAnchor3Ms + 60_000)) {
+      rowsToInsert.push({
+        customer_id: params.customerId,
+        conversation_id: params.conversationId,
+        task_type: 'followup_3',
+        run_at: new Date(adjusted3Ms).toISOString(),
+        status: 'pending',
+        attempts: 0,
+      });
+    }
+  }
+
+  if (maxFollowups >= 4) {
+    const rawTarget4Ms =
+      windowStartMs + Math.max(0.1, params.settings.followup4Hours) * 60 * 60 * 1000;
+    const prevAnchor4Ms = adjusted3Ms ?? adjusted2Ms ?? adjusted1Ms;
+    const minGapAnchor4Ms =
+      prevAnchor4Ms !== null ? prevAnchor4Ms + 60 * 60 * 1000 : windowStartMs;
+    const effectiveTarget4Ms = Math.max(rawTarget4Ms, minGapAnchor4Ms);
+
+    const adjusted4Ms = adjustTimestampForQuietHours({
+      targetMs: effectiveTarget4Ms,
+      windowStartMs: minGapAnchor4Ms,
+      windowEndMs,
+      nowMs,
+      config: quietConfig,
+    });
+
+    if (adjusted4Ms !== null && (prevAnchor4Ms === null || adjusted4Ms > prevAnchor4Ms + 60_000)) {
+      rowsToInsert.push({
+        customer_id: params.customerId,
+        conversation_id: params.conversationId,
+        task_type: 'followup_4',
+        run_at: new Date(adjusted4Ms).toISOString(),
         status: 'pending',
         attempts: 0,
       });
@@ -3923,7 +4057,7 @@ export async function advanceSimulatorFollowupToNow(
     .from('scheduled_tasks')
     .select('id, customer_id, conversation_id, task_type, run_at, status, attempts')
     .eq('conversation_id', conversationId)
-    .in('task_type', ['followup_1', 'followup_2'])
+    .in('task_type', ['followup_1', 'followup_2', 'followup_3', 'followup_4'])
     .eq('status', 'pending')
     .order('task_type', { ascending: true })
     .order('run_at', { ascending: true })

@@ -3965,28 +3965,50 @@ function buildFollowupSystemInstruction(params: {
 - Pregúntale con cercanía y calidez si pudo ver el enlace de inscripción y ofrécele ayuda ante cualquier inconveniente o duda, cerrando con exactamente 1 signo "?" (ejemplo natural: "Si te surgió alguna duda para reservar tu lugar, cuéntame — ¿pudiste ver el enlace de inscripción? 😊").
 - Prefiere "inscribirte", "inscripción", "empezar el curso" y "reservar tu lugar" en lugar de "pagar", "pago" o "comprar" (salvo que en la conversación previa el cliente haya preguntado por el precio o los métodos de pago).
 - PROHIBIDO reenviar el enlace o cualquier URL en este mensaje.`;
-  } else if (params.followupType === 'followup_1' && params.followupAfterPricePreQuestion) {
-    enfoqueEspecifico = `ENFOQUE OBLIGATORIO PARA SEGUIMIENTO 1 TRAS INVITACIÓN DE PRECIO SIN RESPUESTA:
-- En el mensaje anterior invitaste al cliente a revisar los precios ("${buildPriceInvitationQuestion(params.product)}") y el cliente no respondió.
-- En este followup_1 NO repitas esa invitación ni vuelvas a preguntar si quiere ver los precios.
-- Incluye directamente el precio actual y la promoción en el formato normal usando "ahora" (nunca "hoy"), con el formato "*{display_text} {nombre de la moneda local}* (equivale a ... dólares)" si su país está en product_prices (por ejemplo *S/ 70.00 soles*, *$69.972 COP pesos colombianos*, *$350 MXN pesos mexicanos*), o solo dólares sin "equivale a" si su país es USD o no está en product_prices, y "US$ {previous_price} dólares" con dos decimales (ej. US$ 49.90 dólares) si hay promoción.
-- Mantén un tono cálido y cercano${knownName ? `, usando su nombre (${knownName})` : ''}, sin culpar ni presionar, y termina con UNA sola pregunta amable (por ejemplo si quiere el enlace de inscripción o resolver alguna duda).`;
   } else if (params.followupType === 'followup_1') {
-    const sharedContextPhrase = mem?.receivedPriceAndPromo
-      ? 'y la promoción que te compartí'
-      : mem?.introInfoSent
-        ? 'que te compartí'
-        : '';
-    enfoqueEspecifico = `ENFOQUE OBLIGATORIO PARA SEGUIMIENTO 1 (followup_1 — VENTA CONSULTIVA):
-- Retoma la conversación con cercanía y amabilidad${knownName ? `, usando su nombre (${knownName})` : ''}, evitando aperturas rígidas como "Paso a saludarte nuevamente" o "Me comunico para...".
-- Pregúntale con calidez si pudo revisar la información del curso${sharedContextPhrase ? ` ${sharedContextPhrase}` : ''} y ponte a su disposición para resolver cualquier duda (ejemplo natural: "¡Hola${knownName ? `, ${knownName}` : ''}! 😊 ¿Pudiste revisar la información del curso${sharedContextPhrase ? ` ${sharedContextPhrase}` : ''}? Si tienes alguna duda, estoy aquí para ayudarte. 💕").
-- No presiones ni repitas toda la presentación anterior.`;
+    enfoqueEspecifico = `ENFOQUE OBLIGATORIO PARA SEGUIMIENTO 1 (FOLLOWUP_1 — 30 MINUTOS / PRESENTACIÓN DETALLADA DEL CURSO):
+- Presenta de forma COMPLETA, DETALLADA y EXPLICATIVA el curso *${params.product.name}*, sin resúmenes superficiales.
+- Incluye obligatoriamente:
+  1. Descripción completa del producto: "${params.product.description}".
+  2. Qué aprenderá el estudiante y qué habilidades desarrollará (${(params.product.benefits || []).join('; ')}).
+  3. Cómo funciona el curso y su modalidad (${(params.product.features || []).join('; ')} — ${params.product.courseContent}).
+  4. A quién está dirigido (${params.product.targetAudience}) y qué experiencia necesita para comenzar (${params.product.objections?.[0] || 'principiantes desde cero'}).
+- Mantén un tono persuasivo, profesional y cálido${knownName ? `, dirigiéndote a ${knownName}` : ''}.
+- Termina con UNA sola pregunta amable e invitándolo a conocer los contenidos.`;
+  } else if (params.followupType === 'followup_2') {
+    const modulesText = (params.product.modules || []).length > 0
+      ? (params.product.modules || []).map((m, idx) => `Módulo ${idx + 1}: ${m}`).join('\n')
+      : params.product.courseContent;
+    enfoqueEspecifico = `ENFOQUE OBLIGATORIO PARA SEGUIMIENTO 2 (FOLLOWUP_2 — 6 HORAS / CONTENIDO COMPLETO Y MÓDULOS):
+- Presenta el CONTENIDO COMPLETO del curso *${params.product.name}*, detallando en profundidad cada parte sin omitir módulos ni recetas:
+  1. Todos los módulos disponibles y su explicación detallada:
+     ${modulesText}
+  2. Recetas, preparaciones y técnicas profesionales que aprenderá paso a paso.
+  3. Qué conocimientos específicos obtendrá en cada parte para convertirse en experto desde casa.
+- No reduzcas las explicaciones a simples títulos; explica el valor que aporta cada módulo.
+- Termina con UNA sola pregunta amable sobre qué parte le llama más la atención.`;
+  } else if ((params.followupType as string) === 'followup_3') {
+    const bonusesText = (params.product.bonuses || []).length > 0
+      ? (params.product.bonuses || []).map((b, idx) => `Bono ${idx + 1}: ${b}`).join('\n')
+      : 'Recetario exclusivo y guía de costos y precios de venta.';
+    const guaranteeText = (params.product.guarantee || '').trim() || 'Garantía incondicional de 7 días en Hotmart.';
+    enfoqueEspecifico = `ENFOQUE OBLIGATORIO PARA SEGUIMIENTO 3 (FOLLOWUP_3 — 24 HORAS / BONOS Y GARANTÍA):
+- Presenta en detalle TODOS los bonos de regalo incluidos y las condiciones de la garantía:
+  1. Nombre y descripción completa de cada bono:
+     ${bonusesText}
+  2. Contenido que incluye cada bono, para qué sirve y qué beneficios prácticos aporta al estudiante en su emprendimiento.
+  3. Explicación completa de las condiciones de la garantía: "${guaranteeText}" (respaldo total sin riesgo para que pruebe el curso con tranquilidad).
+- Termina con UNA sola pregunta invitándolo a dar el siguiente paso.`;
   } else {
-    const hasGuarantee = Boolean((params.product.guarantee || '').trim());
-    enfoqueEspecifico = `ENFOQUE OBLIGATORIO PARA SEGUIMIENTO 2 (followup_2 — VENTA CONSULTIVA):
-- Usa un enfoque DISTINTO al seguimiento 1 y a mensajes previos de la conversación (no repitas las mismas frases ni estructura), escribiendo como una persona cercana sin fórmulas rígidas.
-- Conecta con su interés por aprender *${params.product.name}*${mem?.motivation ? ` (${mem.motivation})` : ''} y recuérdale UN beneficio real concreto de la ficha${hasGuarantee ? ` o la garantía real registrada: "${params.product.guarantee.trim()}"` : ''}.
-- Termina preguntando amablemente si le gustaría reservar su lugar o empezar el curso.`;
+    // followup_4
+    enfoqueEspecifico = `ENFOQUE OBLIGATORIO PARA SEGUIMIENTO 4 (FOLLOWUP_4 — 48 HORAS / OFERTA COMERCIAL COMPLETA Y ENLACE):
+- Presenta la OFERTA COMERCIAL COMPLETA para cerrar la inscripción:
+  1. Nombre del curso (*${params.product.name}*) y resumen de todo lo que incluye (módulos, recetas, bonos y garantía).
+  2. Beneficios principales.
+  3. Precio actual y promoción vigente para su país (usa el bloque de precios y moneda local abajo).
+  4. Métodos de pago disponibles según su país (sin inventar cuotas).
+  5. Enlace correcto de inscripción: "${params.product.affiliateLink}".
+- Tono comercial persuasivo, respetuoso, sin presiones ni urgencias falsas, e incluye obligatoriamente el enlace de inscripción.`;
   }
 
   const memoryNotesBlock = mem
@@ -3998,7 +4020,7 @@ ${mem.motivation ? `- Motivación / necesidad: ${mem.motivation}.\n` : ''}- Info
 - Último punto de la conversación: ${mem.lastConversationPoint}.\n`
     : '';
 
-  const rules = `Eres el asistente virtual de ${sellerName} en WhatsApp. Debes redactar UN mensaje breve de seguimiento automático (${params.followupType}) dentro de la ventana de 24 horas porque el cliente dejó de responder temporalmente.
+  const rules = `Eres el asistente virtual de ${sellerName} en WhatsApp. Debes redactar UN mensaje breve de seguimiento automático (${params.followupType}) porque el cliente dejó de responder temporalmente.
 
 GUÍA DE ESTILO OBLIGATORIA:
 ${styleGuide}
@@ -4019,7 +4041,7 @@ REGLAS ESTRICTAS DEL SEGUIMIENTO:
 3. Prefiere vocabulario cálido: "inscribirte", "inscripción", "empezar el curso" y "reservar tu lugar" en lugar de "pagar", "pago" o "comprar" (salvo si el cliente preguntó por precio o métodos de pago, caso en el que respondes con claridad).
 4. Máximo 2 a 4 emojis pequeños (sin cadenas de emojis).
 5. Termina con UNA sola pregunta breve y amable (exactamente 1 signo de interrogación "?").
-6. PROHIBIDO incluir enlaces o URLs.
+6. ${params.followupType === 'followup_4' ? `Incluye de forma clara el enlace de inscripción: ${params.product.affiliateLink}` : 'PROHIBIDO incluir enlaces o URLs.'}
 7. Di "promoción" o "precio promocional" solo si existe en "Promociones vigentes (active_promotions)". Usa "ahora" y NUNCA "hoy". PROHIBIDO usar urgencia falsa, fechas límite, cupos, cronómetros ni "por tiempo limitado" salvo que active_promotions los indique expresamente, y en ese caso úsalos tal cual.
 8. PROHIBIDO culpar al cliente o presionar ("no me respondiste", "me dejaste en visto", "última oportunidad", "apúrate").
 9. ${params.followupAfterPricePreQuestion ? 'Como el cliente no respondió la pregunta previa de precio, ESTE seguimiento SÍ debe incluir el precio y la promoción cumpliendo estrictamente las reglas por país abajo.' : 'Normalmente en seguimientos no hace falta repetir el precio salvo que ayude; si lo mencionas, cumple estrictamente las reglas de precio por país abajo.'}
@@ -4073,7 +4095,7 @@ interface FollowupRawJson {
 async function callFollowupModelWithRetries(params: {
   ai: Pick<GoogleGenAI, 'models'>;
   model: string;
-  followupType: 'followup_1' | 'followup_2';
+  followupType: 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4';
   product: ProductSheet;
   history: AISalesTurnInput['history'];
   customerName?: string;
@@ -4168,7 +4190,7 @@ async function callFollowupModelWithRetries(params: {
 
 async function invokeFollowupWithFallback(params: {
   ai: Pick<GoogleGenAI, 'models'>;
-  followupType: 'followup_1' | 'followup_2';
+  followupType: 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4';
   product: ProductSheet;
   history: AISalesTurnInput['history'];
   customerName?: string;
@@ -4211,7 +4233,7 @@ async function invokeFollowupWithFallback(params: {
 
 export async function generateFollowupMessage(
   params: {
-    followupType: 'followup_1' | 'followup_2';
+    followupType: 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4';
     product: ProductSheet;
     otherProducts?: ProductSheet[];
     history: AISalesTurnInput['history'];
@@ -4318,7 +4340,8 @@ export async function generateFollowupMessage(
       otherProducts: params.otherProducts,
       linkAlreadySent: params.linkAlreadySent,
       latestCustomerMessages: recentInboundMessages,
-      forbidAllUrls: true,
+      forbidAllUrls: params.followupType !== 'followup_4',
+      linkUrl: params.followupType === 'followup_4' ? params.product.affiliateLink : undefined,
       isFollowup: true,
       customerCountry: effectiveFollowupCountry,
       productPrices: params.productPrices,
@@ -4403,7 +4426,8 @@ export async function generateFollowupMessage(
       otherProducts: params.otherProducts,
       linkAlreadySent: params.linkAlreadySent,
       latestCustomerMessages: recentInboundMessages,
-      forbidAllUrls: true,
+      forbidAllUrls: params.followupType !== 'followup_4',
+      linkUrl: params.followupType === 'followup_4' ? params.product.affiliateLink : undefined,
       isFollowup: true,
       customerCountry: effectiveFollowupCountry,
       productPrices: params.productPrices,

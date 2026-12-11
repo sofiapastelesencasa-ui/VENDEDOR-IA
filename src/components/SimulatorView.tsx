@@ -220,10 +220,18 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
       .filter(
         (t) =>
           t.conversationId === currentSimConv.id &&
-          (t.taskType === 'followup_1' || t.taskType === 'followup_2'),
+          (t.taskType === 'followup_1' ||
+            t.taskType === 'followup_2' ||
+            t.taskType === 'followup_3' ||
+            t.taskType === 'followup_4'),
       )
       .sort((a, b) => a.taskType.localeCompare(b.taskType));
   }, [scheduledTasks, currentSimConv]);
+
+  const nextPendingFollowup = useMemo(
+    () => currentFollowupTasks.find((t) => t.status === 'pending') || null,
+    [currentFollowupTasks],
+  );
 
   const hasPendingSimFollowup = useMemo(
     () => currentFollowupTasks.some((t) => t.status === 'pending'),

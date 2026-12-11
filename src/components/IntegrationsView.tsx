@@ -168,9 +168,11 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
   const [introDelayMinutes, setIntroDelayMinutes] = useState<number>(
     settings?.introDelayMinutes || 5,
   );
-  const [followup1Hours, setFollowup1Hours] = useState<number>(settings?.followup1Hours ?? 3);
-  const [followup2Hours, setFollowup2Hours] = useState<number>(settings?.followup2Hours ?? 20);
-  const [maxFollowups, setMaxFollowups] = useState<number>(settings?.maxFollowups ?? 2);
+  const [followup1Hours, setFollowup1Hours] = useState<number>(settings?.followup1Hours ?? 6);
+  const [followup2Hours, setFollowup2Hours] = useState<number>(settings?.followup2Hours ?? 12);
+  const [followup3Hours, setFollowup3Hours] = useState<number>(settings?.followup3Hours ?? 24);
+  const [followup4Hours, setFollowup4Hours] = useState<number>(settings?.followup4Hours ?? 48);
+  const [maxFollowups, setMaxFollowups] = useState<number>(settings?.maxFollowups ?? 4);
   const [quietHoursStart, setQuietHoursStart] = useState<string>(
     settings?.quietHoursStart || '21:00',
   );
@@ -217,9 +219,11 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
     setStyleGuide(settings.styleGuide || DEFAULT_STYLE_GUIDE);
     setDebounceVal(settings.debounceSeconds);
     setIntroDelayMinutes(settings.introDelayMinutes || 5);
-    setFollowup1Hours(settings.followup1Hours ?? 3);
-    setFollowup2Hours(settings.followup2Hours ?? 20);
-    setMaxFollowups(settings.maxFollowups ?? 2);
+    setFollowup1Hours(settings.followup1Hours ?? 6);
+    setFollowup2Hours(settings.followup2Hours ?? 12);
+    setFollowup3Hours(settings.followup3Hours ?? 24);
+    setFollowup4Hours(settings.followup4Hours ?? 48);
+    setMaxFollowups(settings.maxFollowups ?? 4);
     setQuietHoursStart(settings.quietHoursStart || '21:00');
     setQuietHoursEnd(settings.quietHoursEnd || '08:00');
     setQuietHoursTimezone(settings.quietHoursTimezone || 'America/Lima');
@@ -275,6 +279,8 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
         introDelayMinutes,
         followup1Hours,
         followup2Hours,
+        followup3Hours,
+        followup4Hours,
         maxFollowups,
         quietHoursStart,
         quietHoursEnd,
@@ -578,27 +584,27 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
             <div className="pt-4 border-t border-slate-100 space-y-3">
               <div>
                 <h3 className="text-xs font-semibold text-slate-900">
-                  Seguimientos automáticos (ventana de 24 horas) y horario tranquilo
+                  Seguimientos automáticos progresivos y horario tranquilo
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Si un seguimiento cae dentro del horario tranquilo, el servidor lo mueve al límite permitido más cercano dentro de las 24 horas (o lo cancela si no cabe).
+                  Si un cliente deja de responder, la IA envía seguimientos progresivos según los tiempos configurados. Si caen dentro del horario tranquilo, se programan en el horario permitido más cercano.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div>
                   <label
                     htmlFor="followup-1-hours"
                     className="text-xs font-semibold text-slate-800 block mb-1.5"
                   >
-                    Seguimiento 1 (<span className="font-mono">followup_1_hours</span>)
+                    Seguimiento 1 (<span className="font-mono">followup_1</span>)
                   </label>
                   <input
                     id="followup-1-hours"
                     type="number"
                     step="0.5"
-                    min={0.5}
-                    max={23}
+                    min={0.1}
+                    max={168}
                     value={followup1Hours}
                     onChange={(e) => {
                       setIsEditingSettings(true);
@@ -606,7 +612,7 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
                     }}
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">Horas tras último mensaje (def: 3)</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Horas de inactividad (def: 6)</p>
                 </div>
 
                 <div>
@@ -614,14 +620,14 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
                     htmlFor="followup-2-hours"
                     className="text-xs font-semibold text-slate-800 block mb-1.5"
                   >
-                    Seguimiento 2 (<span className="font-mono">followup_2_hours</span>)
+                    Seguimiento 2 (<span className="font-mono">followup_2</span>)
                   </label>
                   <input
                     id="followup-2-hours"
                     type="number"
                     step="0.5"
-                    min={1}
-                    max={23.5}
+                    min={0.1}
+                    max={168}
                     value={followup2Hours}
                     onChange={(e) => {
                       setIsEditingSettings(true);
@@ -629,7 +635,53 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
                     }}
                     className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">Horas tras último mensaje (def: 20)</p>
+                  <p className="mt-1 text-[11px] text-slate-500">Horas de inactividad (def: 12)</p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="followup-3-hours"
+                    className="text-xs font-semibold text-slate-800 block mb-1.5"
+                  >
+                    Seguimiento 3 (<span className="font-mono">followup_3</span>)
+                  </label>
+                  <input
+                    id="followup-3-hours"
+                    type="number"
+                    step="0.5"
+                    min={0.1}
+                    max={168}
+                    value={followup3Hours}
+                    onChange={(e) => {
+                      setIsEditingSettings(true);
+                      setFollowup3Hours(Number(e.target.value));
+                    }}
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">Horas de inactividad (def: 24)</p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="followup-4-hours"
+                    className="text-xs font-semibold text-slate-800 block mb-1.5"
+                  >
+                    Seguimiento 4 (<span className="font-mono">followup_4</span>)
+                  </label>
+                  <input
+                    id="followup-4-hours"
+                    type="number"
+                    step="0.5"
+                    min={0.1}
+                    max={168}
+                    value={followup4Hours}
+                    onChange={(e) => {
+                      setIsEditingSettings(true);
+                      setFollowup4Hours(Number(e.target.value));
+                    }}
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500">Horas de inactividad (def: 48)</p>
                 </div>
 
                 <div>
@@ -651,8 +703,12 @@ export const IntegrationsView: React.FC<IntegrationsViewProps> = ({
                     <option value={0}>0 (Desactivado)</option>
                     <option value={1}>1 seguimiento</option>
                     <option value={2}>2 seguimientos</option>
+                    <option value={3}>3 seguimientos</option>
+                    <option value={4}>4 seguimientos</option>
                   </select>
+                  <p className="mt-1 text-[11px] text-slate-500">Límite por silencio (def: 4)</p>
                 </div>
+              </div>
 
                 <div>
                   <label

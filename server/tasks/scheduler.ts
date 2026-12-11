@@ -143,7 +143,9 @@ export async function processSingleScheduledTask(
     if (
       claimed.taskType !== 'intro_info' &&
       claimed.taskType !== 'followup_1' &&
-      claimed.taskType !== 'followup_2'
+      claimed.taskType !== 'followup_2' &&
+      claimed.taskType !== 'followup_3' &&
+      claimed.taskType !== 'followup_4'
     ) {
       await d.markScheduledTaskFinalStatus({
         taskId: claimed.id,
@@ -219,7 +221,11 @@ export async function processSingleScheduledTask(
     }
 
     const lastInboundMs = new Date(latestInboundIso).getTime();
-    if (!Number.isFinite(lastInboundMs) || nowMs - lastInboundMs > WHATSAPP_WINDOW_MS) {
+    const maxFollowupWindowMs = Math.max(
+      WHATSAPP_WINDOW_MS,
+      (Math.max(settings.followup4Hours || 48, 48) + 48) * 60 * 60 * 1000,
+    );
+    if (!isSimulator && (!Number.isFinite(lastInboundMs) || nowMs - lastInboundMs > maxFollowupWindowMs)) {
       await markScheduledTaskFinalStatus({
         taskId: claimed.id,
         outcome: 'cancelled',
@@ -227,7 +233,7 @@ export async function processSingleScheduledTask(
       });
       return {
         executed: false,
-        reason: 'Fuera de la ventana de 24 horas de WhatsApp.',
+        reason: 'Fuera de la ventana permitida para seguimientos automáticos.',
       };
     }
 
@@ -1073,20 +1079,33 @@ export async function processSingleScheduledTask(
       };
     }
 
-    // Enforce max followups per silence period and no duplicate followup_1 / followup_2
+    // Enforce max followups per silence period and no duplicate followups
     const followupsInCurrentSilence = messages.filter((m) => {
       if (m.direction !== 'saliente') return false;
-      if (m.status !== 'followup_1' && m.status !== 'followup_2') return false;
+      if (
+        m.status !== 'followup_1' &&
+        m.status !== 'followup_2' &&
+        m.status !== 'followup_3' &&
+        m.status !== 'followup_4'
+      ) return false;
       const msgMs = m.createdAt ? new Date(m.createdAt).getTime() : 0;
       return msgMs >= lastInboundMs;
     });
 
-    const maxAllowed = Math.min(2, Math.max(0, Math.round(settings.maxFollowups)));
+    const maxAllowed = Math.min(4, Math.max(0, Math.round(settings.maxFollowups)));
+    const followupOrder: Record<string, number> = {
+      followup_1: 1,
+      followup_2: 2,
+      followup_3: 3,
+      followup_4: 4,
+    };
+    const currentFollowupIndex = followupOrder[followupType] ?? 99;
+
     if (
       maxAllowed <= 0 ||
       followupsInCurrentSilence.length >= maxAllowed ||
       followupsInCurrentSilence.some((m) => m.status === followupType) ||
-      (followupType === 'followup_2' && maxAllowed < 2)
+      currentFollowupIndex > maxAllowed
     ) {
       await d.markScheduledTaskFinalStatus({
         taskId: claimed.id,
@@ -1110,7 +1129,9 @@ export async function processSingleScheduledTask(
       if (isTimeInQuietHours(nowMs, quietConfig)) {
         const nextAllowedMs = getNextAllowedTimeAfterQuietHours({
           nowMs,
-          windowEndMs: lastInboundMs + WHATSAPP_WINDOW_MS,
+          windowEndMs: isSimulator
+            ? nowMs + 7 * 24 * 60 * 60 * 1000
+            : lastInboundMs + maxFollowupWindowMs,
           config: quietConfig,
         });
 

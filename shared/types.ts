@@ -107,6 +107,8 @@ export type FollowupTrackingStatus =
   | 'programado'
   | 'followup_1_enviado'
   | 'followup_2_enviado'
+  | 'followup_3_enviado'
+  | 'followup_4_enviado'
   | 'cancelado'
   | 'compra_confirmada'
   | 'opt_out';
@@ -116,6 +118,8 @@ export const FOLLOWUP_TRACKING_LABELS: Record<FollowupTrackingStatus, string> = 
   programado: 'Programado',
   followup_1_enviado: 'Seguimiento 1 enviado',
   followup_2_enviado: 'Seguimiento 2 enviado',
+  followup_3_enviado: 'Seguimiento 3 enviado',
+  followup_4_enviado: 'Seguimiento 4 enviado',
   cancelado: 'Cancelado / cliente respondió',
   compra_confirmada: 'Detenido (compra confirmada)',
   opt_out: 'Detenido (opt-out)',
@@ -382,7 +386,7 @@ export interface MessageRecord {
   createdAt?: string;
 }
 
-export type ScheduledTaskType = 'intro_info' | 'followup_1' | 'followup_2' | 'ai_recovery';
+export type ScheduledTaskType = 'intro_info' | 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4' | 'ai_recovery';
 export type ScheduledTaskStatus = 'pending' | 'processing' | 'completed' | 'sent' | 'cancelled' | 'failed';
 
 export interface ScheduledTaskRecord {
@@ -530,6 +534,8 @@ export interface PlatformSettings {
   introDelayMinutes: number;
   followup1Hours: number;
   followup2Hours: number;
+  followup3Hours: number;
+  followup4Hours: number;
   maxFollowups: number;
   quietHoursStart: string;
   quietHoursEnd: string;
@@ -560,7 +566,7 @@ export interface ResponseTimingRecord {
   id: string;
   createdAt: string;
   source: 'whatsapp' | 'simulator' | 'scheduler';
-  taskType: 'normal' | 'welcome_message' | 'intro_info' | 'followup_1' | 'followup_2';
+  taskType: 'normal' | 'welcome_message' | 'intro_info' | 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4';
   conversationId: string;
   customerLabel: string;
   modelUsed: string;
@@ -597,7 +603,7 @@ export interface GeminiErrorAlertRecord {
   customerLabel: string;
   isSimulator: boolean;
   source: 'whatsapp' | 'simulator' | 'scheduler';
-  taskType: 'normal' | 'intro_info' | 'followup_1' | 'followup_2';
+  taskType: 'normal' | 'intro_info' | 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4';
   errorCode: number | null;
   errorType: string;
   errorMessage: string;
@@ -744,7 +750,7 @@ export interface AISalesTurnResult {
   isWelcomeMessage?: boolean;
   isIntroInfoMessage?: boolean;
   isFollowupMessage?: boolean;
-  followupType?: 'followup_1' | 'followup_2';
+  followupType?: 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4';
   isPurchaseAccessNotification?: boolean;
   inboundImageAnalysis?: InboundImageAnalysis;
   selectedMedia?: SelectedMediaOutput | null;

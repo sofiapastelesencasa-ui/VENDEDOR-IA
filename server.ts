@@ -1003,6 +1003,8 @@ async function bootstrap() {
       introDelayMinutes?: number;
       followup1Hours?: number;
       followup2Hours?: number;
+      followup3Hours?: number;
+      followup4Hours?: number;
       maxFollowups?: number;
       quietHoursStart?: string;
       quietHoursEnd?: string;
@@ -1981,7 +1983,7 @@ async function bootstrap() {
           res.json({
             executed: false,
             reason:
-              'No hay ningún seguimiento (followup_1 o followup_2) pendiente en esta conversación del simulador.',
+              'No hay ningún seguimiento pendiente (followup_1, followup_2, followup_3 o followup_4) en esta conversación del simulador.',
             taskType: null,
             aiResult: null,
             savedReply: null,

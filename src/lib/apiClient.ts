@@ -355,6 +355,8 @@ export function updateSettings(patch: {
   introDelayMinutes?: number;
   followup1Hours?: number;
   followup2Hours?: number;
+  followup3Hours?: number;
+  followup4Hours?: number;
   maxFollowups?: number;
   quietHoursStart?: string;
   quietHoursEnd?: string;
@@ -457,7 +459,7 @@ export function advanceSimulatorTime(target: 'intro_info' | 'followup' = 'intro_
   return apiFetch<{
     executed: boolean;
     reason: string;
-    taskType?: 'intro_info' | 'followup_1' | 'followup_2' | null;
+    taskType?: 'intro_info' | 'followup_1' | 'followup_2' | 'followup_3' | 'followup_4' | null;
     aiResult: AISalesTurnResult | null;
     savedReply: MessageRecord | null;
   }>('/api/simulator/advance-time', {
