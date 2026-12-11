@@ -1,0 +1,6 @@
+{
+  "name": "AfiliadoWA — Ventas WhatsApp con IA",
+  "description": "Plataforma de ventas conversacionales por WhatsApp con IA para productos digitales de Hotmart.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
