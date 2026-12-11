@@ -697,16 +697,6 @@ export class WhatsAppWebhookCoordinator {
               delayMinutes: settings.introDelayMinutes,
               isSimulator: false,
             }),
-            conv.commercialStatus !== 'compra_confirmada' &&
-            conv.commercialStatus !== 'no_interesado'
-              ? this.deps.scheduleFollowupTasksForCustomer({
-                  customerId: conv.customerId,
-                  conversationId: conv.id,
-                  lastCustomerMessageAtIso: conv.lastCustomerMessageAt,
-                  settings,
-                  isSimulator: false,
-                })
-              : Promise.resolve([]),
           ]);
         } else {
           await this.deps.markConversationHumanAttention({

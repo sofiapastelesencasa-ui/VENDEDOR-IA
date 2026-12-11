@@ -154,9 +154,9 @@ function isFastLiteModelName(model: string): boolean {
   return /^gemini-(?:3(?:\.\d+)?|2\.5)-flash-lite$/.test(clean);
 }
 
-const INTERACTIVE_LITE_CALL_TIMEOUT_MS = 12_000;
-const INTERACTIVE_STANDARD_CALL_TIMEOUT_MS = 16_000;
-const INTERACTIVE_MAX_RETRY_WAIT_PER_MODEL_MS = 9_000;
+const INTERACTIVE_LITE_CALL_TIMEOUT_MS = 22_000;
+const INTERACTIVE_STANDARD_CALL_TIMEOUT_MS = 24_000;
+const INTERACTIVE_MAX_RETRY_WAIT_PER_MODEL_MS = 12_000;
 
 function resolveInteractiveCallConfig(
   model: string,
